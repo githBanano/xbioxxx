@@ -1,7 +1,7 @@
 CC := gcc
 LD := ld
-CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-pic -fno-pie -m64 -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=kernel -Iinclude
-LDFLAGS := -nostdlib -z max-page-size=0x1000 -T linker.ld
+CFLAGS := -m32 -std=gnu11 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-pic -fno-pie -fno-builtin -mno-mmx -mno-sse -mno-sse2 -Iinclude
+LDFLAGS := -m elf_i386 -nostdlib -z max-page-size=0x1000 -T linker.ld
 BUILD := build
 ISO_ROOT := $(BUILD)/iso
 
@@ -19,6 +19,7 @@ $(BUILD)/kernel.o: src/kernel.c | $(BUILD)
 
 $(BUILD)/kernel.elf: $(BUILD)/boot.o $(BUILD)/kernel.o linker.ld
 	$(LD) $(LDFLAGS) -o $@ $(BUILD)/boot.o $(BUILD)/kernel.o
+	grub-file --is-x86-multiboot2 $@
 
 kernel: $(BUILD)/kernel.elf
 
