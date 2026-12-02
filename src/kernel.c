@@ -16,7 +16,6 @@ typedef struct { volatile uint32_t *pixels; uint32_t width, height, pitch; } fra
 static framebuffer_t fb;
 static uint32_t selected = 0;
 static uint32_t page = 0;
-static uint32_t ticks = 0;
 
 static inline uint32_t rgb(uint8_t r,uint8_t g,uint8_t b){return ((uint32_t)r<<16)|((uint32_t)g<<8)|b;}
 static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
@@ -49,8 +48,8 @@ static void header(const char*name){rect(0,0,(int)fb.width,(int)fb.height,rgb(22
 static void dashboard(void){
  header("DASHBOARD");
  int m=52,g=14;tile_w=((int)fb.width-2*m-3*g)/4;tile_h=166;
- tile_x[0]=m;tile_y[0]=156;tile_x[1]=m+tile_w*2+g;tile_y[1]=156;tile_x[2]=m+(tile_w+g)*2;tile_y[2]=336;
- tile_x[3]=m+(tile_w+g)*3;tile_y[3]=336;tile_x[4]=m;tile_y[4]=336;tile_x[5]=m+tile_w+g;tile_y[5]=336;tile_x[6]=m+tile_w*2+2*g;tile_y[6]=336;
+ tile_x[0]=m;tile_y[0]=156;tile_x[1]=m+tile_w*2+g;tile_y[1]=156;tile_x[2]=m+tile_w*3+2*g;tile_y[2]=156;
+ tile_x[3]=m;tile_y[3]=336;tile_x[4]=m+tile_w+g;tile_y[4]=336;tile_x[5]=m+(tile_w+g)*2;tile_y[5]=336;tile_x[6]=m+(tile_w+g)*3;tile_y[6]=336;
  tile(tile_x[0],tile_y[0],tile_w*2+g,tile_h,rgb(16,124,16),"HOME",selected==0);
  tile(tile_x[1],tile_y[1],tile_w,tile_h,rgb(42,139,174),"SOCIAL",selected==1);
  tile(tile_x[2],tile_y[2],tile_w,tile_h,rgb(102,74,145),"GAMES",selected==2);
