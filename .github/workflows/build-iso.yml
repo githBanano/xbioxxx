@@ -2,7 +2,7 @@ name: Build Xbox 360 OS ISO
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -12,24 +12,19 @@ jobs:
   build-iso:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
-      - name: Install ISO build dependencies
+      - uses: actions/checkout@v4
+      - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential grub-pc-bin grub-common xorriso mtools
-
-      - name: Build freestanding kernel and ISO
-        run: make iso
-
-      - name: Verify ISO
+          sudo apt-get install -y build-essential gcc-multilib grub-pc-bin grub-common xorriso mtools
+      - name: Build kernel and bootable ISO
+        run: make clean iso
+      - name: Verify ISO and boot catalog
         run: |
           test -s build/xbox360-os-pc.iso
           file build/xbox360-os-pc.iso
           xorriso -indev build/xbox360-os-pc.iso -report_el_torito plain
-
-      - name: Upload bootable ISO
+      - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
           name: xbox360-os-pc-iso
