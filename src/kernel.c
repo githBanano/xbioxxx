@@ -164,9 +164,9 @@ static void render_vga(void) {
     vga_clear(0x07); vga_write(1,3,"XBOX 360 OS FOR PC - DASHBOARD",0x0A);
     const char*names[7]={"HOME","SOCIAL","GAMES","VIDEO","MUSIC","APPLICATIONS","SETTINGS"};
     for(int i=0;i<7;i++) {
-        char line[32]; int p=0; if(i==selected) {line[p++]='>';line[p++]=' ';}
+        char line[32]; int p=0; if((uint32_t)i==selected) {line[p++]='>';line[p++]=' ';}
         const char*s=names[i]; while(*s)line[p++]=*s++;line[p]=0;
-        vga_write(4+i*2,8,line,i==selected?0x0A:0x07);
+        vga_write(4+i*2,8,line,(uint32_t)i==selected?0x0A:0x07);
     }
     vga_write(22,3,"ARROWS: NAVIGATE | ENTER: SELECT | ESC: BACK",0x08);
 }
