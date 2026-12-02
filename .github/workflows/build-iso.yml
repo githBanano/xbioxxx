@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install toolchain
+      - name: Install toolchain and emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential gcc-multilib grub-pc-bin grub-common xorriso mtools
+          sudo apt-get install -y build-essential gcc-multilib grub-pc-bin grub-common xorriso mtools qemu-system-x86
       - name: Build kernel and bootable ISO
         run: make clean iso
       - name: Verify ISO and boot catalog
@@ -24,6 +24,24 @@ jobs:
           test -s build/xbox360-os-pc.iso
           file build/xbox360-os-pc.iso
           xorriso -indev build/xbox360-os-pc.iso -report_el_torito plain
+      - name: Boot ISO in QEMU and verify kernel reaches dashboard
+        shell: bash
+        run: |
+          set +e
+          timeout 12s qemu-system-i386 \
+            -machine pc -m 256M -cdrom build/xbox360-os-pc.iso -boot d \
+            -display none -serial file:build/qemu-serial.log -monitor none \
+            -no-reboot -no-shutdown
+          qemu_status=$?
+          set -e
+          if [ "$qemu_status" -ne 124 ] && [ "$qemu_status" -ne 0 ]; then
+            echo "QEMU exited unexpectedly: $qemu_status"
+            cat build/qemu-serial.log || true
+            exit 1
+          fi
+          cat build/qemu-serial.log
+          grep -q "DASHBOARD_READY" build/qemu-serial.log
+          grep -q "KEYBOARD_READY" build/qemu-serial.log
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
