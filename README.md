@@ -21,6 +21,9 @@ Output: `build/xbox360-os-pc.iso`.
 - Multiboot2 boot header and freestanding x86 (32-bit protected-mode) kernel.
 - GRUB requests a 1024×768×32 linear framebuffer.
 - Original framebuffer drawing routines and a Metro-inspired dashboard layout.
+- Keyboard navigation using arrow keys, Enter to open sections, and Esc to return.
+- Dedicated prototype panels for Social, Games, Video, Music, Applications, and System Settings.
+- Basic legacy PS/2 keyboard input polling.
 
 This is an early bootable visual prototype, **not a complete Xbox 360 operating system**. The current kernel does not yet provide a full graphical compositor, persistent filesystem, disk installer, networking, audio, USB/Xbox controller drivers, user accounts, avatars, Xbox LIVE, or game compatibility. Those require substantial independent implementations and hardware testing.
 
