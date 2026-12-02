@@ -1,23 +1,33 @@
 # Xbox 360 OS for PC (xbioxxx)
 
-A clean-room, PC-bootable project exploring an Xbox 360 Metro-inspired dashboard. This repository does **not** contain Microsoft's proprietary Xbox 360 operating system, Xbox LIVE implementation, or Xbox 360 game compatibility layer.
+Clean-room hobby OS project: a PC-bootable Metro-inspired dashboard, built from original code. It does not contain Microsoft's proprietary Xbox 360 OS, Xbox LIVE implementation, or an Xbox 360 game compatibility layer.
 
-## Build ISO
+## Build
 
-The GitHub Actions workflow at `.github/workflows/build-iso.yml` builds a bootable BIOS/UEFI ISO on every push and can be started manually. Download `xbioxxx-iso` from the workflow run's Artifacts section.
+GitHub Actions builds the ISO on every push to `main` and also supports manual runs. Open **Actions → Build Xbox 360 OS ISO → latest successful run → Artifacts** and download `xbox360-os-pc-iso`.
 
-Local build dependencies (Ubuntu/Debian): `gcc-multilib nasm grub-pc-bin grub-efi-amd64-bin xorriso mtools make`.
+Local build on Ubuntu/Debian:
 
-Run `make iso`. Output: `build/xbioxxx.iso`.
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential gcc-multilib grub-pc-bin grub-common xorriso mtools
+make clean iso
+```
 
-## Current stage
+Output: `build/xbox360-os-pc.iso`.
 
-This is an early bootable foundation: GRUB loads a freestanding 32-bit Multiboot kernel that displays a Metro-inspired text dashboard and supports basic keyboard navigation. It is not yet a complete operating system. Hardware drivers, persistent storage, networking, audio, USB/Xbox controller support, user accounts, avatars, and a full graphical compositor remain future work.
+## Current implementation
 
-## Booting
+- Multiboot2 boot header and freestanding x86 (32-bit protected-mode) kernel.
+- GRUB requests a 1024×768×32 linear framebuffer.
+- Original framebuffer drawing routines and a Metro-inspired dashboard layout.
 
-Test in QEMU first: `qemu-system-i386 -cdrom build/xbioxxx.iso -m 256M`. Do not install to or repartition a real disk. The ISO is a live boot prototype and does not modify disks.
+This is an early bootable visual prototype, **not a complete Xbox 360 operating system**. The current kernel does not yet provide a full graphical compositor, persistent filesystem, disk installer, networking, audio, USB/Xbox controller drivers, user accounts, avatars, Xbox LIVE, or game compatibility. Those require substantial independent implementations and hardware testing.
+
+## Test safely
+
+Use a virtual machine first. Example with QEMU: `qemu-system-i386 -m 256M -cdrom build/xbox360-os-pc.iso`. The ISO is a live prototype and does not install to or repartition disks.
 
 ## Legal
 
-Xbox and Xbox 360 are trademarks of Microsoft. This independent clean-room project is not affiliated with or endorsed by Microsoft. Visual references are used as inspiration; no proprietary firmware or copyrighted system files are included.
+Xbox and Xbox 360 are trademarks of Microsoft. This independent clean-room project is not affiliated with or endorsed by Microsoft. No proprietary firmware or copyrighted Xbox system files are included.
