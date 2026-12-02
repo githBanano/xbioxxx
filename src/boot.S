@@ -5,8 +5,7 @@ header_start:
     .long 0
     .long header_end - header_start
     .long -(0xe85250d6 + 0 + (header_end - header_start))
-
-    /* Request a 1024x768x32 framebuffer from GRUB. */
+    /* Ask GRUB for a 1024x768x32 framebuffer. */
     .short 5
     .short 0
     .long 20
@@ -14,7 +13,6 @@ header_start:
     .long 768
     .long 32
     .align 8
-
     .short 0
     .short 0
     .long 8
@@ -27,13 +25,18 @@ stack_bottom:
 stack_top:
 
 .section .text
+.code32
 .global _start
 .type _start, @function
 _start:
     cli
-    mov $stack_top, %rsp
-    xor %rbp, %rbp
+    mov $stack_top, %esp
+    xor %ebp, %ebp
+    /* Preserve Multiboot2 magic (EAX) and info pointer (EBX). */
+    push %ebx
+    push %eax
     call kernel_main
 1:
+    cli
     hlt
     jmp 1b
