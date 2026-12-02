@@ -87,10 +87,10 @@ static void handle_key(uint8_t sc){
  if(sc&0x80u)return;
  if(page){if(sc==0x01u){page=0;draw();}return;}
  uint32_t old=selected;
- if(sc==0x48u){if(selected>=4)selected-=4;else selected=0;}
- else if(sc==0x50u){if(selected<3)selected+=4;else selected=6;}
- else if(sc==0x4Bu){if(selected>0)selected--;}
- else if(sc==0x4Du){if(selected<6)selected++;}
+ if(sc==0x48u){if(selected>=3)selected-=3;}
+ else if(sc==0x50u){if(selected<3)selected=(selected==2)?6:selected+3;}
+ else if(sc==0x4Bu){if(selected==0)selected=2;else if(selected>0)selected--;}
+ else if(sc==0x4Du){if(selected==2)selected=0;else if(selected<6)selected++;}
  else if(sc==0x1Cu){page=selected+1;draw();return;}
  else if(sc==0x01u){return;}
  if(old!=selected)draw();
