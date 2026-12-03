@@ -23,10 +23,14 @@ $(BUILD)/kernel.elf: $(BUILD)/boot.o $(BUILD)/kernel.o linker.ld
 
 kernel: $(BUILD)/kernel.elf
 
-iso: $(BUILD)/kernel.elf
-	mkdir -p $(ISO_ROOT)/boot/grub
+assets:
+	bash tools/fetch_dashboard_assets.sh $(BUILD)/dashboard-assets
+
+iso: $(BUILD)/kernel.elf assets
+	mkdir -p $(ISO_ROOT)/boot/grub/assets
 	cp $(BUILD)/kernel.elf $(ISO_ROOT)/boot/kernel.elf
 	cp grub/grub.cfg $(ISO_ROOT)/boot/grub/grub.cfg
+	cp $(BUILD)/dashboard-assets/*.bmp $(ISO_ROOT)/boot/grub/assets/
 	grub-mkrescue -o $(BUILD)/xbox360-os-pc.iso $(ISO_ROOT)
 
 clean:
