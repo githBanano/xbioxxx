@@ -146,7 +146,10 @@ static void tile(int x,int y,int w,int h,uint32_t c,const char*label,int active)
     draw_text(x+18,y+h-40,label,2,pack_color(255,255,255));
 }
 static void dashboard(void) {
-    header("DASHBOARD"); int m=52,g=14; tile_w=((int)fb.width-2*m-3*g)/4; tile_h=166;
+    header("HOME");
+    draw_text(52,142,"XBOX LIVE     SOCIAL     GAMES     APPS     SETTINGS",1,pack_color(165,178,180));
+    draw_text((int)fb.width-260,32,"LOCAL PROFILE",1,pack_color(110,205,140));
+    int m=52,g=14; tile_w=((int)fb.width-2*m-3*g)/4; tile_h=166;
     tile_x[0]=m;tile_y[0]=156;tile_x[1]=m+tile_w*2+g;tile_y[1]=156;tile_x[2]=m+tile_w*3+2*g;tile_y[2]=156;
     tile_x[3]=m;tile_y[3]=336;tile_x[4]=m+tile_w+g;tile_y[4]=336;tile_x[5]=m+(tile_w+g)*2;tile_y[5]=336;tile_x[6]=m+(tile_w+g)*3;tile_y[6]=336;
     tile(tile_x[0],tile_y[0],tile_w*2+g,tile_h,pack_color(16,124,45),"HOME",selected==0);
@@ -156,7 +159,9 @@ static void dashboard(void) {
     tile(tile_x[4],tile_y[4],tile_w,tile_h,pack_color(153,91,45),"MUSIC",selected==4);
     tile(tile_x[5],tile_y[5],tile_w,tile_h,pack_color(55,112,126),"APPS",selected==5);
     tile(tile_x[6],tile_y[6],tile_w,tile_h,pack_color(75,91,105),"SETTINGS",selected==6);
-    draw_text(52,(int)fb.height-50,"ARROWS NAVIGATE  ENTER SELECT  ESC BACK",1,pack_color(190,198,200));
+    draw_text(52,(int)fb.height-82,"WELCOME TO YOUR XBOX 360 EXPERIENCE",2,pack_color(235,240,240));
+    draw_text(52,(int)fb.height-48,"ARROWS NAVIGATE   ENTER OPEN   ESC BACK",1,pack_color(150,165,168));
+    rect((int)fb.width-210,(int)fb.height-58,158,2,pack_color(50,190,95));
 }
 static void panel(const char*t,const char*a,const char*b,const char*c) {
     header(t); draw_text(64,190,a,2,pack_color(245,245,245));
@@ -177,12 +182,12 @@ static void render_vga(void) {
 static void render(void) {
     if(text_mode) { render_vga(); return; }
     if(page==0) { dashboard(); return; }
-    if(page==1)panel("SOCIAL","PROFILE AND FRIENDS","Local profile service is not implemented yet.","Network and account services are not available.");
-    else if(page==2)panel("GAMES","GAME LIBRARY","No games installed.","This clean-room PC OS does not run Xbox 360 game binaries.");
-    else if(page==3)panel("VIDEO","VIDEO PLAYER","Media playback is not available yet.","Storage and video drivers are under development.");
-    else if(page==4)panel("MUSIC","MUSIC PLAYER","Audio service is not available yet.","PC audio drivers are not implemented in this build.");
-    else if(page==5)panel("APPLICATIONS","APPLICATION HUB","No applications installed.","The application runtime is under development.");
-    else panel("SYSTEM SETTINGS","SYSTEM INFORMATION","XBOX 360 OS FOR PC - DEVELOPMENT BUILD","Multiboot2 | Framebuffer | PS/2 keyboard");
+    if(page==1)panel("SOCIAL","PLAYER PROFILE","GAMERTAG: PLAYER 1     STATUS: OFFLINE","Friends, messages and online presence require network services.");
+    else if(page==2)panel("GAMES","MY GAMES","YOUR GAME LIBRARY","Game launching will require a native PC game runtime and installed titles.");
+    else if(page==3)panel("VIDEO","VIDEO","VIDEO LIBRARY","Media playback needs storage and graphics/audio decoder drivers.");
+    else if(page==4)panel("MUSIC","MUSIC","MUSIC LIBRARY","Audio output and media decoding are planned system services.");
+    else if(page==5)panel("APPS","APPLICATIONS","APPLICATION HUB","The app catalog and application runtime are not available in this build.");
+    else panel("SETTINGS","SYSTEM SETTINGS","CONSOLE: XBIOXXX PC     BUILD: DEVELOPMENT","DISPLAY: FRAMEBUFFER     INPUT: PS/2 KEYBOARD");
 }
 static uint8_t read_scancode(void) { if(!(inb(0x64)&1u))return 0; return inb(0x60); }
 static void keyboard_init(void) {
