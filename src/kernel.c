@@ -227,7 +227,7 @@ static int map_framebuffer_pae(uint64_t physical, uint64_t bytes, uint32_t *virt
 
     uint32_t cr4, cr0;
     __asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
-    cr4 |= (1u << 5); /* CR4.PAE */
+    cr4 |= (1u << 5) | (1u << 4); /* CR4.PAE | CR4.PSE for 2 MiB pages */
     __asm__ volatile("mov %0, %%cr4" : : "r"(cr4) : "memory");
     uint32_t pdpt_address = (uint32_t)(uintptr_t)pae_pdpt;
     __asm__ volatile("mov %0, %%cr3" : : "r"(pdpt_address) : "memory");
