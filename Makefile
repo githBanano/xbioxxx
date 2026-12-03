@@ -26,11 +26,15 @@ kernel: $(BUILD)/kernel.elf
 assets:
 	bash tools/fetch_dashboard_assets.sh $(BUILD)/dashboard-assets
 
-iso: $(BUILD)/kernel.elf assets
-	mkdir -p $(ISO_ROOT)/boot/grub/assets
+crops:
+	bash tools/crop_dashboard_elements.sh assets/reference $(BUILD)/dashboard-elements
+
+iso: $(BUILD)/kernel.elf assets crops
+	mkdir -p $(ISO_ROOT)/boot/grub/assets $(ISO_ROOT)/boot/grub/dashboard-elements
 	cp $(BUILD)/kernel.elf $(ISO_ROOT)/boot/kernel.elf
 	cp grub/grub.cfg $(ISO_ROOT)/boot/grub/grub.cfg
 	cp $(BUILD)/dashboard-assets/*.bmp $(ISO_ROOT)/boot/grub/assets/
+	cp -R $(BUILD)/dashboard-elements/chrome $(BUILD)/dashboard-elements/tiles $(ISO_ROOT)/boot/grub/dashboard-elements/
 	grub-mkrescue -o $(BUILD)/xbox360-os-pc.iso $(ISO_ROOT)
 
 clean:
