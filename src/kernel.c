@@ -358,7 +358,8 @@ void kernel_main(uint32_t magic,const mb_info_t*info) {
         log("WARNING: usable RGB framebuffer missing; using VGA fallback\r\n");
         fallback_screen();
     }
-    load_dashboard_modules(info);\n    render();log("DASHBOARD_READY\r\n");
+    load_dashboard_modules(info);
+    render();log("DASHBOARD_READY\r\n");
     keyboard_init();log("KEYBOARD_READY\r\n");
     for(;;) { uint8_t sc=read_scancode(); if(sc)handle_key(sc); else __asm__ volatile("pause"); }
 }
