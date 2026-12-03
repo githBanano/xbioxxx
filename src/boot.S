@@ -5,7 +5,7 @@ header_start:
     .long 0
     .long header_end - header_start
     .long -(0xe85250d6 + 0 + (header_end - header_start))
-    /* Ask GRUB for a 1024x768x32 framebuffer. */
+    /* Ask GRUB for any compatible 32-bit framebuffer mode. */
     .short 5
     .short 0
     .long 20
