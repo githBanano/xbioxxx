@@ -24,6 +24,9 @@ jobs:
           test -s build/xbox360-os-pc.iso
           file build/xbox360-os-pc.iso
           xorriso -indev build/xbox360-os-pc.iso -report_el_torito plain
+mkdir -p build/iso-check
+xorriso -osirrox on -indev build/xbox360-os-pc.iso -extract /boot/grub/assets build/iso-check/assets
+test "$(find build/iso-check/assets -maxdepth 1 -name "*.bmp" | wc -l)" -eq 32
       - name: Boot ISO in QEMU and verify kernel reaches dashboard
         shell: bash
         run: |
@@ -43,6 +46,9 @@ jobs:
           grep -q "DASHBOARD_READY" build/qemu-serial.log
           grep -q "KEYBOARD_READY" build/qemu-serial.log
           grep -q "Framebuffer accepted" build/qemu-serial.log
+grep -q "METRO_ASSETS_LOADED=00000008" build/qemu-serial.log
+grep -q "BOOT_FRAMES_LOADED=00000018" build/qemu-serial.log
+grep -q "BOOT_ANIMATION_COMPLETE" build/qemu-serial.log
       - name: Boot ISO with UEFI firmware (OVMF)
         shell: bash
         run: |
@@ -88,6 +94,9 @@ jobs:
           grep -q "Framebuffer accepted" build/qemu-uefi-serial.log
           grep -q "DASHBOARD_READY" build/qemu-uefi-serial.log
           grep -q "KEYBOARD_READY" build/qemu-uefi-serial.log
+grep -q "METRO_ASSETS_LOADED=00000008" build/qemu-uefi-serial.log
+grep -q "BOOT_FRAMES_LOADED=00000018" build/qemu-uefi-serial.log
+grep -q "BOOT_ANIMATION_COMPLETE" build/qemu-uefi-serial.log
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
