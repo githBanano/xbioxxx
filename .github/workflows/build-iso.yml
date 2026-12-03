@@ -42,6 +42,29 @@ jobs:
           cat build/qemu-serial.log
           grep -q "DASHBOARD_READY" build/qemu-serial.log
           grep -q "KEYBOARD_READY" build/qemu-serial.log
+          grep -q "Framebuffer accepted" build/qemu-serial.log
+      - name: Boot ISO with UEFI firmware (OVMF)
+        shell: bash
+        run: |
+          set +e
+          timeout 15s qemu-system-x86_64 \
+            -machine q35 -m 512M \
+            -bios /usr/share/OVMF/OVMF_CODE.fd \
+            -cdrom build/xbox360-os-pc.iso -boot d \
+            -display none -serial file:build/qemu-uefi-serial.log -monitor none \
+            -no-reboot -no-shutdown
+          qemu_status=$?
+          set -e
+          if [ "$qemu_status" -ne 124 ] && [ "$qemu_status" -ne 0 ]; then
+            echo "UEFI QEMU exited unexpectedly: $qemu_status"
+            cat build/qemu-uefi-serial.log || true
+            exit 1
+          fi
+          cat build/qemu-uefi-serial.log
+          grep -q "Multiboot2 handoff OK" build/qemu-uefi-serial.log
+          grep -q "Framebuffer accepted" build/qemu-uefi-serial.log
+          grep -q "DASHBOARD_READY" build/qemu-uefi-serial.log
+          grep -q "KEYBOARD_READY" build/qemu-uefi-serial.log
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
