@@ -353,12 +353,12 @@ void kernel_main(uint32_t magic,const mb_info_t*info) {
     if(setup_framebuffer(info)) {
         log("Framebuffer accepted, width=");log_hex(fb.width);
         log("height=");log_hex(fb.height);
-        splash();log("INTRO_DONE\r\n");
+        log("ORIGINAL_SPLASH_SKIPPED: direct dashboard boot\r\n");
     } else {
         log("WARNING: usable RGB framebuffer missing; using VGA fallback\r\n");
         fallback_screen();
     }
-    render();log("DASHBOARD_READY\r\n");
+    load_dashboard_modules(info);\n    render();log("DASHBOARD_READY\r\n");
     keyboard_init();log("KEYBOARD_READY\r\n");
     for(;;) { uint8_t sc=read_scancode(); if(sc)handle_key(sc); else __asm__ volatile("pause"); }
 }
