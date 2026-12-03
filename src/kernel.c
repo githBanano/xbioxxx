@@ -25,6 +25,10 @@ typedef struct {
 } framebuffer_t;
 
 static framebuffer_t fb;
+/* PAE page tables: identity-map the first GiB and map high VRAM at 0xE0000000. */
+static uint64_t pae_pdpt[4] __attribute__((aligned(32)));
+static uint64_t pae_identity_pd[512] __attribute__((aligned(4096)));
+static uint64_t pae_framebuffer_pd[512] __attribute__((aligned(4096)));
 static int have_fb;
 static int text_mode = 1;
 static uint32_t selected;
@@ -199,6 +203,42 @@ static void handle_key(uint8_t sc) {
     else if(sc==0x1Cu){page=selected+1;render();return;}
     if(old!=selected)render();
 }
+static int map_framebuffer_pae(uint64_t physical, uint64_t bytes, uint32_t *virtual_address) {
+    const uint64_t page_size = 0x200000ull;
+    const uint64_t page_mask = ~(page_size - 1ull);
+    uint64_t aligned = physical & page_mask;
+    uint64_t offset = physical - aligned;
+    uint64_t span = (offset + bytes + page_size - 1ull) / page_size;
+    if (physical >= (1ull << 52) || bytes == 0 || span > 256ull) return 0;
+
+    for (uint32_t i = 0; i < 512; ++i) {
+        pae_identity_pd[i] = ((uint64_t)i * page_size) | 0x83ull;
+        pae_framebuffer_pd[i] = 0;
+    }
+    pae_pdpt[0] = ((uint64_t)(uintptr_t)pae_identity_pd) | 1ull;
+    pae_pdpt[1] = 0;
+    pae_pdpt[2] = 0;
+    pae_pdpt[3] = ((uint64_t)(uintptr_t)pae_framebuffer_pd) | 1ull;
+
+    for (uint64_t i = 0; i < span; ++i) {
+        uint64_t frame = aligned + i * page_size;
+        pae_framebuffer_pd[256u + (uint32_t)i] = (frame & 0x000FFFFFFFE00000ull) | 0x83ull;
+    }
+
+    uint32_t cr4, cr0;
+    __asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
+    cr4 |= (1u << 5); /* CR4.PAE */
+    __asm__ volatile("mov %0, %%cr4" : : "r"(cr4) : "memory");
+    uint32_t pdpt_address = (uint32_t)(uintptr_t)pae_pdpt;
+    __asm__ volatile("mov %0, %%cr3" : : "r"(pdpt_address) : "memory");
+    __asm__ volatile("mov %%cr0, %0" : "=r"(cr0));
+    cr0 |= (1u << 31); /* CR0.PG */
+    __asm__ volatile("mov %0, %%cr0" : : "r"(cr0) : "memory");
+
+    *virtual_address = 0xE0000000u + (uint32_t)offset;
+    return 1;
+}
+
 static int setup_framebuffer(const mb_info_t*info) {
     const uint8_t*base=(const uint8_t*)info; uint32_t total=info->total_size;
     if(total<16||total>16u*1024u*1024u)return 0;
@@ -209,8 +249,14 @@ static int setup_framebuffer(const mb_info_t*info) {
         if(tag->type==MB2_FB&&tag->size>=sizeof(mb_fb_tag_t)) {
             const mb_fb_tag_t*v=(const mb_fb_tag_t*)tag;
             if(v->framebuffer_type==1&&v->bpp==32&&v->width>=640&&v->height>=400&&
-               v->pitch>=v->width*4u&&v->address<=0xFFFFFFFFull) {
-                fb.pixels=(volatile uint32_t*)(uintptr_t)(uint32_t)v->address;
+               v->pitch>=v->width*4u) {
+                uint64_t bytes=(uint64_t)v->pitch*(uint64_t)v->height;
+                uint32_t virtual_address;
+                if(!map_framebuffer_pae(v->address,bytes,&virtual_address)) {
+                    log("ERROR: framebuffer physical range cannot be mapped with PAE\\r\\n");
+                    return 0;
+                }
+                fb.pixels=(volatile uint32_t*)(uintptr_t)virtual_address;
                 fb.width=v->width;fb.height=v->height;fb.pitch=v->pitch;
                 fb.rp=v->red_pos;fb.rs=v->red_size;fb.gp=v->green_pos;fb.gs=v->green_size;fb.bp=v->blue_pos;fb.bs=v->blue_size;
                 have_fb=1;text_mode=0;return 1;
