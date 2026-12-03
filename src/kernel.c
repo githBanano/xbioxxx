@@ -506,6 +506,6 @@ void kernel_main(uint32_t magic,const mb_info_t*info) {
     load_dashboard_modules(info);
     play_boot_animation();
     render();log("DASHBOARD_READY\r\n");
-    keyboard_init();log("KEYBOARD_READY\r\n");log("KEYBOARD_INIT_COMPLETE\\r\\n");
+    keyboard_init();log("KEYBOARD_READY\r\n");log("KEYBOARD_INIT_COMPLETE\r\n");
     for(;;) { uint8_t sc=read_scancode(); if(sc)handle_key(sc); else __asm__ volatile("pause"); }
 }
