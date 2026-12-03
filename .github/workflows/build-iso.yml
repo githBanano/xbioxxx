@@ -19,6 +19,8 @@ jobs:
           sudo apt-get install -y build-essential gcc-multilib grub-pc-bin grub-common xorriso mtools qemu-system-x86 ovmf imagemagick ffmpeg
       - name: Download all Metro dashboard reference photos
         run: bash tools/download_reference_gallery.sh build/reference-gallery
+      - name: Crop individual dashboard elements from reference photos
+        run: bash tools/crop_dashboard_elements.sh assets/reference build/dashboard-elements
       - name: Build kernel and bootable ISO
         run: make clean iso
       - name: Verify ISO and boot catalog
@@ -112,5 +114,13 @@ grep -q "BOOT_ANIMATION_COMPLETE" build/qemu-uefi-serial.log
         with:
           name: xbox360-metro-reference-gallery
           path: build/reference-gallery/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload individually cropped dashboard elements
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbox360-metro-dashboard-elements
+          path: build/dashboard-elements/
           if-no-files-found: error
           retention-days: 30
