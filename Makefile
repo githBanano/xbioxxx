@@ -5,7 +5,7 @@ LDFLAGS := -m elf_i386 -nostdlib -z max-page-size=0x1000 -T linker.ld
 BUILD := build
 ISO_ROOT := $(BUILD)/iso
 
-.PHONY: all kernel iso clean
+.PHONY: all kernel assets iso clean
 all: iso
 
 $(BUILD):
