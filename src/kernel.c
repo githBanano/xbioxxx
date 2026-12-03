@@ -39,7 +39,6 @@ static uint32_t ui_tick;
 
 static inline uint8_t inb(uint16_t p) { uint8_t v; __asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p)); return v; }
 static inline void outb(uint16_t p,uint8_t v) { __asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p)); }
-static void wait_short(void) { for (volatile uint32_t i=0;i<40000;i++) __asm__ volatile("pause"); }
 
 static void serial_init(void) {
     outb(0x3F9,0x00); outb(0x3FB,0x80); outb(0x3F8,0x01);
@@ -111,81 +110,9 @@ static void fallback_screen(void) {
     vga_write(13,4,"Arrow keys: navigate   Enter: open   Esc: back",0x07);
     vga_write(22,4,"Framebuffer unavailable - safe fallback, not a kernel hang.",0x08);
 }
-static void splash(void) {
-    if(text_mode) {
-        vga_clear(0x00); vga_write(8,29,"XBOX 360",0x0A);
-        vga_write(11,26,"STARTING SYSTEM...",0x07);
-        wait_short(); return;
-    }
-    rect(0,0,(int)fb.width,(int)fb.height,pack_color(18,20,22));
-    int cx=(int)fb.width/2, cy=(int)fb.height/2-45;
-    for(int r=74;r>=58;r-=5) {
-        for(int y=-r;y<=r;y++) for(int x=-r;x<=r;x++) {
-            int d=x*x+y*y;
-            if(d<=r*r && d>=(r-3)*(r-3)) pixel(cx+x,cy+y,pack_color(70,190,105));
-        }
-    }
-    for(int i=-38;i<=38;i++) {
-        for(int t=-5;t<=5;t++) {
-            pixel(cx+i,cy+i+t,pack_color(245,245,245));
-            pixel(cx+i,cy-i+t,pack_color(245,245,245));
-        }
-    }
-    draw_text(cx-102,cy+100,"XBOX 360",4,pack_color(245,245,245));
-    draw_text(cx-66,cy+148,"STARTING",2,pack_color(150,160,160));
-    rect(cx-120,cy+190,240,5,pack_color(65,75,75));
-    for(int i=0;i<240;i+=4) { rect(cx-120,cy+190,i,5,pack_color(35,190,85)); wait_short(); }
-    for(int i=0;i<5;i++) wait_short();
-}
 
 /* Xbox 360 Metro dashboard: 16:9 tile grid, horizontal hubs and focused selection. */
 static const char *hub_names[8]={"BING","HOME","SOCIAL","TV","GAMES","MUSIC","APPS","SETTINGS"};
-static const uint32_t hub_colors[8]={
-    0xFFB9B9,0x168A42,0x2389A9,0x7B4D9C,0x4775A5,0xB07832,0x568A63,0x65727A
-};
-static const char *hub_tiles[8][6]={
-    {"SEARCH","TRENDING","WEB","HISTORY","VIDEO","IMAGES"},
-    {"SPOTLIGHT","RECENT","QUICK PLAY","FRIENDS","DISCOVER","SETTINGS"},
-    {"PROFILE","FRIENDS","MESSAGES","PARTY","ACHIEVEMENTS","ACTIVITY"},
-    {"VIDEO LIBRARY","RECENTLY WATCHED","MUSIC VIDEOS","MEDIA APPS","TV","SETTINGS"},
-    {"MY GAMES","GAME MARKETPLACE","GAME DEMOS","GAME HISTORY","INSTALLS","STORAGE"},
-    {"MUSIC LIBRARY","NOW PLAYING","RADIO","MUSIC APPS","PLAYLISTS","SETTINGS"},
-    {"MY APPS","APP MARKETPLACE","INTERNET EXPLORER","YOUTUBE","MEDIA CENTER","SETTINGS"},
-    {"SYSTEM","CONSOLE SETTINGS","PROFILE","PREFERENCES","NETWORK","STORAGE"}
-};
-static void fill_gradient(int x,int y,int w,int h,uint32_t a,uint32_t b) {
-    if(w<=0||h<=0)return;
-    for(int yy=0;yy<h;yy++) {
-        uint32_t t=(uint32_t)yy*255u/(uint32_t)(h?h:1);
-        uint8_t ar=(uint8_t)(a>>16),ag=(uint8_t)(a>>8),ab=(uint8_t)a;
-        uint8_t br=(uint8_t)(b>>16),bg=(uint8_t)(b>>8),bb=(uint8_t)b;
-        uint8_t r=(uint8_t)((ar*(255u-t)+br*t)/255u);
-        uint8_t g=(uint8_t)((ag*(255u-t)+bg*t)/255u);
-        uint8_t bl=(uint8_t)((ab*(255u-t)+bb*t)/255u);
-        rect(x,y+yy,w,1,pack_color(r,g,bl));
-    }
-}
-static void draw_tile(int x,int y,int w,int h,uint32_t base,const char *label,int active,int big) {
-    uint8_t r=(uint8_t)(base>>16),g=(uint8_t)(base>>8),b=(uint8_t)base;
-    fill_gradient(x,y,w,h,pack_color(r,g,b),pack_color((uint8_t)(r*3/4),(uint8_t)(g*3/4),(uint8_t)(b*3/4)));
-    if(big) {
-        /* Geometric tile mark, deliberately vector-drawn for a crisp framebuffer. */
-        int cx=x+w/2,cy=y+h/2-8,sz=(w<h?w:h)/7;
-        outline(cx-sz,cy-sz,sz*2,sz*2,pack_color(255,255,255),3);
-        rect(cx-2,cy-sz-9,4,sz*2+18,pack_color(255,255,255));
-        rect(cx-sz-9,cy-2,sz*2+18,4,pack_color(255,255,255));
-    } else {
-        int mark= w<120?14:20;
-        rect(x+16,y+16,mark,mark,pack_color(255,255,255));
-        rect(x+20,y+20,mark-8,mark-8,pack_color(r,g,b));
-    }
-    int scale=big?2:1;
-    draw_text(x+16,y+h-32,label,scale,pack_color(255,255,255));
-    if(active) {
-        outline(x-3,y-3,w+6,h+6,pack_color(255,255,255),3);
-        rect(x-3,y-3,w+6,3,pack_color(255,255,255));
-    }
-}
 static void metro_chrome(const char *section) {
     int W=(int)fb.width,H=(int)fb.height;
     rect(0,0,W,H,pack_color(27,29,31));
@@ -208,38 +135,87 @@ static void metro_chrome(const char *section) {
     }
     draw_text(W-190,H-27,"A SELECT   B BACK",1,pack_color(135,145,147));
 }
-static void dashboard(void) {
-    int W=(int)fb.width,H=(int)fb.height;
-    metro_chrome(hub_names[category]);
-    int left=40,top=164,gap=10;
-    int usable=W-left*2;
-    int cell=(usable-gap*3)/4;
-    if(category==1) {
-        /* HOME: one dominant featured tile, secondary live/content tiles. */
-        int bigw=cell*2+gap, bigh=(H>650)?260:220;
-        draw_tile(left,top,bigw,bigh,0x107C41,"WELCOME TO XBOX LIVE",selected==0,1);
-        draw_tile(left+bigw+gap,top,cell,bigh/2-5,0x287DA0,"SPOTLIGHT",selected==1,0);
-        draw_tile(left+bigw+gap,top+bigh/2+5,cell,bigh/2-5,0x77518F,"RECENT",selected==2,0);
-        int y2=top+bigh+gap;
-        int h2=H-y2-70;
-        int tw=(usable-gap*2)/3;
-        draw_tile(left,y2,tw,h2,0x507C45,"FRIENDS",selected==3,0);
-        draw_tile(left+tw+gap,y2,tw,h2,0xA36C32,"GAMES",selected==4,0);
-        draw_tile(left+(tw+gap)*2,y2,tw,h2,0x397D89,"APPS",selected==5,0);
-    } else {
-        const char **labels=hub_tiles[category];
-        int tileh=(H>650)?178:145;
-        int tilew=(usable-gap*2)/3;
-        for(int i=0;i<6;i++) {
-            int row=i/3,col=i%3;
-            uint32_t base=hub_colors[category];
-            uint8_t r=(uint8_t)(base>>16),g=(uint8_t)(base>>8),b=(uint8_t)base;
-            uint32_t shade=((i&1)?pack_color((uint8_t)(r*4/5),(uint8_t)(g*4/5),(uint8_t)(b*4/5)):base);
-            draw_tile(left+col*(tilew+gap),top+row*(tileh+gap),tilew,tileh,shade,labels[i],selected==(uint32_t)i,0);
+
+typedef struct {
+    const uint8_t *data;
+    uint32_t size;
+} dashboard_image_t;
+
+static dashboard_image_t dashboard_images[8];
+
+static uint16_t read_le16(const uint8_t *p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+static uint32_t read_le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+static void load_dashboard_modules(const mb_info_t *info) {
+    const uint8_t *base=(const uint8_t*)info;
+    for(uint32_t off=8;off+8<=info->total_size;) {
+        const mb_tag_t *tag=(const mb_tag_t*)(base+off);
+        if(tag->size<8||off+tag->size>info->total_size) break;
+        if(tag->type==MB2_END) break;
+        if(tag->type==3u && tag->size>=17u) {
+            const uint8_t *p=(const uint8_t*)tag;
+            uint32_t start=read_le32(p+8), end=read_le32(p+12);
+            const char *name=(const char*)(p+16);
+            uint32_t index=8;
+            if(name[0]=='h'&&name[1]=='o'&&name[2]=='m'&&name[3]=='e') index=1;
+            else if(name[0]=='s'&&name[1]=='o'&&name[2]=='c'&&name[3]=='i') index=2;
+            else if(name[0]=='v'&&name[1]=='i'&&name[2]=='d'&&name[3]=='e') index=3;
+            else if(name[0]=='g'&&name[1]=='a'&&name[2]=='m'&&name[3]=='e') index=4;
+            else if(name[0]=='m'&&name[1]=='u'&&name[2]=='s'&&name[3]=='i') index=5;
+            else if(name[0]=='a'&&name[1]=='p'&&name[2]=='p'&&name[3]=='s') index=6;
+            else if(name[0]=='s'&&name[1]=='e'&&name[2]=='t'&&name[3]=='t') index=7;
+            if(end>start) {
+                dashboard_images[index].data=(const uint8_t*)(uintptr_t)start;
+                dashboard_images[index].size=end-start;
+            }
+        }
+        off=(off+tag->size+7u)&~7u;
+    }
+}
+static int draw_bmp(const dashboard_image_t *image) {
+    if(!image->data || image->size<54u) return 0;
+    const uint8_t *b=image->data;
+    if(b[0]!='B'||b[1]!='M') return 0;
+    uint32_t pixel_offset=read_le32(b+10);
+    uint32_t dib_size=read_le32(b+14);
+    int32_t sw=(int32_t)read_le32(b+18);
+    int32_t sh=(int32_t)read_le32(b+22);
+    uint16_t planes=read_le16(b+26), bpp=read_le16(b+28);
+    uint32_t compression=read_le32(b+30);
+    if(dib_size<40u||sw<=0||sh==0||planes!=1u||
+       (bpp!=24u&&bpp!=32u)||compression!=0u) return 0;
+    uint32_t height=(uint32_t)(sh<0?-sh:sh);
+    uint32_t row_stride=(((uint32_t)sw*(uint32_t)bpp+31u)/32u)*4u;
+    if(pixel_offset>image->size || row_stride>image->size ||
+       (uint64_t)pixel_offset+(uint64_t)row_stride*height>image->size) return 0;
+    for(uint32_t y=0;y<fb.height;y++) {
+        uint32_t sy=(uint32_t)((uint64_t)y*height/fb.height);
+        uint32_t row=(sh>0)?(height-1u-sy):sy;
+        const uint8_t *src=b+pixel_offset+(uint64_t)row*row_stride;
+        for(uint32_t x=0;x<fb.width;x++) {
+            uint32_t sx=(uint32_t)((uint64_t)x*(uint32_t)sw/fb.width);
+            const uint8_t *px=src+(uint64_t)sx*(bpp/8u);
+            pixel((int)x,(int)y,pack_color(px[2],px[1],px[0]));
         }
     }
-    draw_text(40,H-50,"LEFT / RIGHT  CHANGE HUB     UP / DOWN  MOVE     ENTER  OPEN",1,pack_color(155,164,166));
+    return 1;
 }
+static void dashboard(void) {
+    static const uint8_t image_for_hub[8]={1,1,2,3,4,5,6,7};
+    int W=(int)fb.width,H=(int)fb.height;
+    uint32_t image_index=image_for_hub[category];
+    if(!draw_bmp(&dashboard_images[image_index])) {
+        rect(0,0,W,H,pack_color(46,48,50));
+        draw_text(42,42,"DASHBOARD IMAGE NOT AVAILABLE",2,pack_color(255,255,255));
+        draw_text(42,82,"The Metro screenshot asset could not be loaded.",1,pack_color(220,220,220));
+        draw_text(42,112,"Rebuild the ISO with tools/fetch_dashboard_assets.sh.",1,pack_color(220,220,220));
+    }
+}
+
 static const char *detail_lines[8][4]={
     {"SEARCH THE WEB","Use the local search panel.","Network access is not configured.","Press ESC to return."},
     {"WELCOME BACK, PLAYER 1","Your console profile is stored locally.","Connect services to enable online features.","Press ESC to return."},
