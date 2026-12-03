@@ -46,17 +46,33 @@ jobs:
       - name: Boot ISO with UEFI firmware (OVMF)
         shell: bash
         run: |
-          OVMF_CODE="$(find /usr/share -type f \( -name 'OVMF_CODE.fd' -o -name 'OVMF_CODE_4M.fd' \) -print -quit)"
+          OVMF_CODE="$(find /usr/share -type f \( -name 'OVMF_CODE_4M.fd' -o -name 'OVMF_CODE.fd' \) -print -quit)"
           if [ -z "$OVMF_CODE" ]; then
-            echo "OVMF firmware image not found"
+            echo "OVMF CODE firmware image not found"
             find /usr/share -iname '*ovmf*' -type f | head -50
             exit 1
           fi
-          echo "Using UEFI firmware: $OVMF_CODE"
+
+          OVMF_DIR="$(dirname "$OVMF_CODE")"
+          if [[ "$OVMF_CODE" == *"_4M.fd" ]]; then
+            OVMF_VARS="$OVMF_DIR/OVMF_VARS_4M.fd"
+          else
+            OVMF_VARS="$OVMF_DIR/OVMF_VARS.fd"
+          fi
+          if [ ! -f "$OVMF_VARS" ]; then
+            echo "Matching OVMF VARS firmware image not found: $OVMF_VARS"
+            find /usr/share -iname '*OVMF*VARS*' -type f
+            exit 1
+          fi
+
+          cp "$OVMF_VARS" build/OVMF_VARS.fd
+          echo "Using UEFI CODE: $OVMF_CODE"
+          echo "Using writable UEFI VARS copy: build/OVMF_VARS.fd"
           set +e
           timeout 15s qemu-system-x86_64 \
             -machine q35 -m 512M \
-            -bios "$OVMF_CODE" \
+            -drive if=pflash,format=raw,unit=0,readonly=on,file="$OVMF_CODE" \
+            -drive if=pflash,format=raw,unit=1,file=build/OVMF_VARS.fd \
             -cdrom build/xbox360-os-pc.iso -boot d \
             -display none -serial file:build/qemu-uefi-serial.log -monitor none \
             -no-reboot -no-shutdown
