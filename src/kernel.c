@@ -188,15 +188,15 @@ static int draw_bmp(const dashboard_image_t *image) {
        (bpp!=24u&&bpp!=32u)||compression!=0u) return 0;
     uint32_t height=(uint32_t)(sh<0?-sh:sh);
     uint32_t row_stride=(((uint32_t)sw*(uint32_t)bpp+31u)/32u)*4u;
-    if(pixel_offset>image->size || row_stride>image->size ||
-       (uint64_t)pixel_offset+(uint64_t)row_stride*height>image->size) return 0;
+    if(pixel_offset>image->size || height==0u ||
+       row_stride>(image->size-pixel_offset)/height) return 0;
     for(uint32_t y=0;y<fb.height;y++) {
-        uint32_t sy=(uint32_t)((uint64_t)y*height/fb.height);
+        uint32_t sy=(y*height)/fb.height;
         uint32_t row=(sh>0)?(height-1u-sy):sy;
-        const uint8_t *src=b+pixel_offset+(uint64_t)row*row_stride;
+        const uint8_t *src=b+pixel_offset+row*row_stride;
         for(uint32_t x=0;x<fb.width;x++) {
-            uint32_t sx=(uint32_t)((uint64_t)x*(uint32_t)sw/fb.width);
-            const uint8_t *px=src+(uint64_t)sx*(bpp/8u);
+            uint32_t sx=(x*(uint32_t)sw)/fb.width;
+            const uint8_t *px=src+sx*(bpp/8u);
             pixel((int)x,(int)y,pack_color(px[2],px[1],px[0]));
         }
     }
