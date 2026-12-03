@@ -295,10 +295,11 @@ static void dashboard(void) {
     uint32_t image_index=image_for_hub[category];
     if(draw_bmp(&dashboard_images[image_index])) {
         uint32_t choice=selected%count;
-        int sx=(int)fb.width/1280, sy=(int)fb.height/720;
-        if(sx<1) sx=1; if(sy<1) sy=1;
-        outline(boxes[choice].x*sx,boxes[choice].y*sy,
-                boxes[choice].w*sx,boxes[choice].h*sy,3,pack_color(255,255,255));
+        int x=(boxes[choice].x*(int)fb.width)/1280;
+        int y=(boxes[choice].y*(int)fb.height)/720;
+        int w=(boxes[choice].w*(int)fb.width)/1280;
+        int h=(boxes[choice].h*(int)fb.height)/720;
+        outline(x,y,w,h,3,pack_color(255,255,255));
     } else {
         rect(0,0,W,H,pack_color(46,48,50));
         draw_text(42,42,"DASHBOARD IMAGE NOT AVAILABLE",2,pack_color(255,255,255));
