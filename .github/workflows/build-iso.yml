@@ -28,9 +28,9 @@ jobs:
         shell: bash
         run: |
           set +e
-          timeout 12s qemu-system-i386 \\
-            -machine pc -m 256M -cdrom build/xbox360-os-pc.iso -boot d \\
-            -display none -serial file:build/qemu-serial.log -monitor none \\
+          timeout 12s qemu-system-i386 \
+            -machine pc -m 256M -cdrom build/xbox360-os-pc.iso -boot d \
+            -display none -serial file:build/qemu-serial.log -monitor none \
             -no-reboot -no-shutdown
           qemu_status=$?
           set -e
@@ -46,7 +46,7 @@ jobs:
       - name: Boot ISO with UEFI firmware (OVMF)
         shell: bash
         run: |
-          OVMF_CODE="$(find /usr/share -type f \\( -name 'OVMF_CODE.fd' -o -name 'OVMF_CODE_4M.fd' \\) -print -quit)"
+          OVMF_CODE="$(find /usr/share -type f \( -name 'OVMF_CODE.fd' -o -name 'OVMF_CODE_4M.fd' \) -print -quit)"
           if [ -z "$OVMF_CODE" ]; then
             echo "OVMF firmware image not found"
             find /usr/share -iname '*ovmf*' -type f | head -50
@@ -54,11 +54,11 @@ jobs:
           fi
           echo "Using UEFI firmware: $OVMF_CODE"
           set +e
-          timeout 15s qemu-system-x86_64 \\
-            -machine q35 -m 512M \\
-            -bios "$OVMF_CODE" \\
-            -cdrom build/xbox360-os-pc.iso -boot d \\
-            -display none -serial file:build/qemu-uefi-serial.log -monitor none \\
+          timeout 15s qemu-system-x86_64 \
+            -machine q35 -m 512M \
+            -bios "$OVMF_CODE" \
+            -cdrom build/xbox360-os-pc.iso -boot d \
+            -display none -serial file:build/qemu-uefi-serial.log -monitor none \
             -no-reboot -no-shutdown
           qemu_status=$?
           set -e
