@@ -393,7 +393,7 @@ void kernel_main(uint32_t magic,const mb_info_t*info) {
     if(setup_framebuffer(info)) {
         log("Framebuffer accepted, width=");log_hex(fb.width);
         log("height=");log_hex(fb.height);
-        log("ORIGINAL_SPLASH_SKIPPED: direct dashboard boot\r\n");
+        log("ORIGINAL_BOOT_ANIMATION: frame sequence follows\r\n");
     } else {
         log("WARNING: usable RGB framebuffer missing; using VGA fallback\r\n");
         fallback_screen();

@@ -31,7 +31,8 @@ ffmpeg -hide_banner -loglevel error -stream_loop -1 \
   -i assets/reference/boot-screen.mp4 \
   -vf 'fps=4,scale=640:360' -frames:v 24 "$tmp/boot%02d.png" -y
 for i in $(seq -w 1 24); do
-  to_bmp "$tmp/boot$i.png" "boot$((10#$i - 1))" 640x360
+  index=$(printf "%02d" "$((10#$i - 1))")
+  to_bmp "$tmp/boot$i.png" "boot$index" 640x360
 done
 
 test "$(find "$out" -maxdepth 1 -name '*.bmp' | wc -l)" -eq 32
