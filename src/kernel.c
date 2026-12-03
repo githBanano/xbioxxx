@@ -33,7 +33,7 @@ static int have_fb;
 static int text_mode = 1;
 static uint32_t selected;
 static uint32_t page;
-static uint32_t category;
+static uint32_t category=1;
 static uint32_t subselected;
 static uint32_t ui_tick;
 
@@ -139,7 +139,10 @@ typedef struct {
     uint32_t size;
 } dashboard_image_t;
 
+#define BOOT_FRAME_MAX 24u
 static dashboard_image_t dashboard_images[8];
+static dashboard_image_t boot_images[BOOT_FRAME_MAX];
+static uint32_t boot_frame_count;
 
 static uint16_t read_le16(const uint8_t *p) {
     return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
@@ -150,6 +153,7 @@ static uint32_t read_le32(const uint8_t *p) {
 }
 static void load_dashboard_modules(const mb_info_t *info) {
     const uint8_t *base=(const uint8_t*)info;
+    uint32_t image_count=0;
     for(uint32_t off=8;off+8<=info->total_size;) {
         const mb_tag_t *tag=(const mb_tag_t*)(base+off);
         if(tag->size<8||off+tag->size>info->total_size) break;
@@ -159,20 +163,32 @@ static void load_dashboard_modules(const mb_info_t *info) {
             uint32_t start=read_le32(p+8), end=read_le32(p+12);
             const char *name=(const char*)(p+16);
             uint32_t index=8;
-            if(name[0]=='h'&&name[1]=='o'&&name[2]=='m'&&name[3]=='e') index=1;
+            uint32_t boot_index=BOOT_FRAME_MAX;
+            if(tag->size>=23u && name[0]=='b'&&name[1]=='o'&&name[2]=='o'&&name[3]=='t' &&
+               name[4]>='0'&&name[4]<='9'&&name[5]>='0'&&name[5]<='9') {
+                boot_index=(uint32_t)(name[4]-'0')*10u+(uint32_t)(name[5]-'0');
+            } else if(name[0]=='b'&&name[1]=='i'&&name[2]=='n'&&name[3]=='g') index=0;
+            else if(name[0]=='h'&&name[1]=='o'&&name[2]=='m'&&name[3]=='e') index=1;
             else if(name[0]=='s'&&name[1]=='o'&&name[2]=='c'&&name[3]=='i') index=2;
             else if(name[0]=='v'&&name[1]=='i'&&name[2]=='d'&&name[3]=='e') index=3;
             else if(name[0]=='g'&&name[1]=='a'&&name[2]=='m'&&name[3]=='e') index=4;
             else if(name[0]=='m'&&name[1]=='u'&&name[2]=='s'&&name[3]=='i') index=5;
             else if(name[0]=='a'&&name[1]=='p'&&name[2]=='p'&&name[3]=='s') index=6;
             else if(name[0]=='s'&&name[1]=='e'&&name[2]=='t'&&name[3]=='t') index=7;
-            if(end>start) {
+            if(end>start && boot_index<BOOT_FRAME_MAX) {
+                boot_images[boot_index].data=(const uint8_t*)(uintptr_t)start;
+                boot_images[boot_index].size=end-start;
+                if(boot_frame_count<=boot_index) boot_frame_count=boot_index+1u;
+            } else if(end>start && index<8u) {
                 dashboard_images[index].data=(const uint8_t*)(uintptr_t)start;
                 dashboard_images[index].size=end-start;
+                image_count++;
             }
         }
         off=(off+tag->size+7u)&~7u;
     }
+    log("METRO_ASSETS_LOADED=");log_hex(image_count);
+    log("BOOT_FRAMES_LOADED=");log_hex(boot_frame_count);
 }
 static int draw_bmp(const dashboard_image_t *image) {
     if(!image->data || image->size<54u) return 0;
@@ -202,8 +218,32 @@ static int draw_bmp(const dashboard_image_t *image) {
     }
     return 1;
 }
+
+static uint16_t pit_counter(void) {
+    outb(0x43,0x00);
+    uint16_t low=inb(0x40);
+    uint16_t high=inb(0x40);
+    return (uint16_t)(low|(high<<8));
+}
+static void pit_delay(uint32_t ticks) {
+    uint16_t previous=pit_counter();
+    uint32_t elapsed=0;
+    for(uint32_t spins=0;elapsed<ticks&&spins<100000000u;spins++) {
+        uint16_t current=pit_counter();
+        if(current>previous) elapsed++;
+        previous=current;
+    }
+}
+static void play_boot_animation(void) {
+    if(!have_fb||boot_frame_count==0u) return;
+    log("PLAYING_XBOX_BOOT_FRAMES\r\n");
+    for(uint32_t i=0;i<boot_frame_count;i++) {
+        if(draw_bmp(&boot_images[i])) pit_delay(4u);
+    }
+    log("BOOT_ANIMATION_COMPLETE\r\n");
+}
 static void dashboard(void) {
-    static const uint8_t image_for_hub[8]={1,1,2,3,4,5,6,7};
+    static const uint8_t image_for_hub[8]={0,1,2,3,4,5,6,7};
     int W=(int)fb.width,H=(int)fb.height;
     uint32_t image_index=image_for_hub[category];
     if(!draw_bmp(&dashboard_images[image_index])) {
