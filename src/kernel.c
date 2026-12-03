@@ -69,9 +69,7 @@ static void rect(int x,int y,int w,int h,uint32_t c) {
     if(w<=0||h<=0)return;
     for(int yy=y;yy<y+h;yy++) for(int xx=x;xx<x+w;xx++) pixel(xx,yy,c);
 }
-static void outline(int x,int y,int w,int h,uint32_t c,int t) {
-    rect(x,y,w,t,c); rect(x,y+h-t,w,t,c); rect(x,y,t,h,c); rect(x+w-t,y,t,h,c);
-}
+
 static const uint8_t font[128][5]={
 [0]={0,0,0,0,0},
 ['A']={0x7e,0x11,0x11,0x11,0x7e},['B']={0x7f,0x49,0x49,0x49,0x36},['C']={0x3e,0x41,0x41,0x41,0x22},
