@@ -69,6 +69,14 @@ static void rect(int x,int y,int w,int h,uint32_t c) {
     if(w<=0||h<=0)return;
     for(int yy=y;yy<y+h;yy++) for(int xx=x;xx<x+w;xx++) pixel(xx,yy,c);
 }
+static void outline(int x,int y,int w,int h,int t,uint32_t c) {
+    if(w<=0||h<=0||t<=0)return;
+    rect(x,y,w,t,c);
+    rect(x,y+h-t,w,t,c);
+    rect(x,y,t,h,c);
+    rect(x+w-t,y,t,h,c);
+}
+
 
 static const uint8_t font[128][5]={
 [0]={0,0,0,0,0},
@@ -243,16 +251,59 @@ static void play_boot_animation(void) {
     log("BOOT_ANIMATION_COMPLETE\r\n");
 }
 static void dashboard(void) {
+    typedef struct { int x,y,w,h; } focus_box_t;
+    static const focus_box_t bing_boxes[]={{307,327,802,85}};
+    static const focus_box_t home_boxes[]={
+        {224,178,186,132},{224,310,186,132},{224,442,186,132},
+        {410,178,468,263},{878,178,182,131},{878,310,182,131},
+        {410,441,233,133},{643,441,235,133}
+    };
+    static const focus_box_t social_boxes[]={
+        {213,219,149,101},{213,320,149,101},{213,421,149,101}
+    };
+    static const focus_box_t video_boxes[]={
+        {235,223,147,150},{235,373,147,150},{383,223,308,300},
+        {692,223,149,150},{842,223,198,150},{692,374,149,149}
+    };
+    static const focus_box_t games_boxes[]={
+        {258,220,154,151},{258,372,154,150},{413,220,400,302},
+        {814,220,200,151},{814,372,200,150}
+    };
+    static const focus_box_t apps_boxes[]={
+        {237,220,154,150},{237,371,154,151},{393,220,299,302},
+        {693,220,149,150},{843,220,198,150},{693,371,149,151},{843,371,198,151}
+    };
+    static const focus_box_t settings_boxes[]={
+        {337,220,150,151},{488,220,150,151},{639,220,150,151},{790,220,150,151},
+        {337,372,150,151},{488,372,150,151},{639,372,150,151},{790,372,150,151}
+    };
     static const uint8_t image_for_hub[8]={0,1,2,3,4,5,6,7};
+    const focus_box_t *boxes=home_boxes;
+    uint32_t count=8;
+    switch(category) {
+        case 0: boxes=bing_boxes; count=1; break;
+        case 1: boxes=home_boxes; count=8; break;
+        case 2: boxes=social_boxes; count=3; break;
+        case 3: boxes=video_boxes; count=6; break;
+        case 4: boxes=games_boxes; count=5; break;
+        case 5: boxes=home_boxes; count=8; break;
+        case 6: boxes=apps_boxes; count=7; break;
+        case 7: boxes=settings_boxes; count=8; break;
+        default: break;
+    }
     int W=(int)fb.width,H=(int)fb.height;
     uint32_t image_index=image_for_hub[category];
-    if(!draw_bmp(&dashboard_images[image_index])) {
+    if(draw_bmp(&dashboard_images[image_index])) {
+        uint32_t choice=selected%count;
+        outline(boxes[choice].x,boxes[choice].y,boxes[choice].w,boxes[choice].h,3,pack_color(255,255,255));
+    } else {
         rect(0,0,W,H,pack_color(46,48,50));
         draw_text(42,42,"DASHBOARD IMAGE NOT AVAILABLE",2,pack_color(255,255,255));
         draw_text(42,82,"The Metro screenshot asset could not be loaded.",1,pack_color(220,220,220));
         draw_text(42,112,"Rebuild the ISO with tools/fetch_dashboard_assets.sh.",1,pack_color(220,220,220));
     }
 }
+
 
 static const char *detail_lines[8][4]={
     {"SEARCH THE WEB","Use the local search panel.","Network access is not configured.","Press ESC to return."},
@@ -305,21 +356,26 @@ static void keyboard_init(void) {
     outb(0x60,0xF4);
     for(uint32_t i=0;i<100000u&&(inb(0x64)&1u);i++)(void)inb(0x60);
 }
+static uint32_t hub_item_count(void) {
+    static const uint8_t counts[8]={1,8,3,6,5,8,7,8};
+    return counts[category<8u?category:1u];
+}
 static void handle_key(uint8_t sc) {
     if(sc&0x80u)return;
     if(page) {
         if(sc==0x01u || sc==0x30u) { page=0; render(); }
-        else if(sc==0x1Cu) { /* Detail actions remain safe and local in this build. */ render(); }
+        else if(sc==0x1Cu) { render(); }
         return;
     }
     uint32_t oldcat=category, oldsel=selected;
     if(sc==0x4Bu) { category=(category+7u)%8u; selected=0; }
     else if(sc==0x4Du) { category=(category+1u)%8u; selected=0; }
-    else if(sc==0x48u) { selected=(selected==0)?5:selected-1; }
-    else if(sc==0x50u) { selected=(selected+1u)%6u; }
-    else if(sc==0x1Cu) { page=category+1u; subselected=0; render(); return; }
+    else if(sc==0x48u) { uint32_t n=hub_item_count(); selected=(selected==0)?n-1u:selected-1u; }
+    else if(sc==0x50u) { selected=(selected+1u)%hub_item_count(); }
+    else if(sc==0x1Cu) { page=category+1u; subselected=selected; render(); return; }
     if(oldcat!=category || oldsel!=selected) { ui_tick++; render(); }
 }
+
 static int map_framebuffer_pae(uint64_t physical, uint64_t bytes, uint32_t *virtual_address) {
     const uint64_t page_size = 0x200000ull;
     const uint64_t page_mask = ~(page_size - 1ull);
