@@ -111,12 +111,6 @@ static void fallback_screen(void) {
     vga_write(13,4,"Arrow keys: navigate   Enter: open   Esc: back",0x07);
     vga_write(22,4,"Framebuffer unavailable - safe fallback, not a kernel hang.",0x08);
 }
-static void header(const char*name) {
-    rect(0,0,(int)fb.width,(int)fb.height,pack_color(22,25,27));
-    draw_text(48,32,"XBOX 360",4,pack_color(245,245,245));
-    draw_text(50,88,name,2,pack_color(170,178,180));
-    rect(50,122,(int)fb.width-100,2,pack_color(76,82,84));
-}
 static void splash(void) {
     if(text_mode) {
         vga_clear(0x00); vga_write(8,29,"XBOX 360",0x0A);
@@ -159,7 +153,6 @@ static const char *hub_tiles[8][6]={
     {"MY APPS","APP MARKETPLACE","INTERNET EXPLORER","YOUTUBE","MEDIA CENTER","SETTINGS"},
     {"SYSTEM","CONSOLE SETTINGS","PROFILE","PREFERENCES","NETWORK","STORAGE"}
 };
-static uint32_t color(uint32_t c) { return pack_color((uint8_t)(c>>16),(uint8_t)(c>>8),(uint8_t)c); }
 static void fill_gradient(int x,int y,int w,int h,uint32_t a,uint32_t b) {
     if(w<=0||h<=0)return;
     for(int yy=0;yy<h;yy++) {
