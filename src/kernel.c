@@ -33,6 +33,9 @@ static int have_fb;
 static int text_mode = 1;
 static uint32_t selected;
 static uint32_t page;
+static uint32_t category;
+static uint32_t subselected;
+static uint32_t ui_tick;
 
 static inline uint8_t inb(uint16_t p) { uint8_t v; __asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p)); return v; }
 static inline void outb(uint16_t p,uint8_t v) { __asm__ volatile("outb %0,%1"::"a"(v),"Nd"(p)); }
@@ -140,54 +143,152 @@ static void splash(void) {
     for(int i=0;i<240;i+=4) { rect(cx-120,cy+190,i,5,pack_color(35,190,85)); wait_short(); }
     for(int i=0;i<5;i++) wait_short();
 }
-static int tile_x[7],tile_y[7],tile_w,tile_h;
-static void tile(int x,int y,int w,int h,uint32_t c,const char*label,int active) {
-    rect(x,y,w,h,c); if(active)outline(x-3,y-3,w+6,h+6,pack_color(255,255,255),4);
-    draw_text(x+18,y+h-40,label,2,pack_color(255,255,255));
+
+/* Xbox 360 Metro dashboard: 16:9 tile grid, horizontal hubs and focused selection. */
+static const char *hub_names[8]={"BING","HOME","SOCIAL","TV","GAMES","MUSIC","APPS","SETTINGS"};
+static const uint32_t hub_colors[8]={
+    0xFFB9B9,0x168A42,0x2389A9,0x7B4D9C,0x4775A5,0xB07832,0x568A63,0x65727A
+};
+static const char *hub_tiles[8][6]={
+    {"SEARCH","TRENDING","WEB","HISTORY","VIDEO","IMAGES"},
+    {"SPOTLIGHT","RECENT","QUICK PLAY","FRIENDS","DISCOVER","SETTINGS"},
+    {"PROFILE","FRIENDS","MESSAGES","PARTY","ACHIEVEMENTS","ACTIVITY"},
+    {"VIDEO LIBRARY","RECENTLY WATCHED","MUSIC VIDEOS","MEDIA APPS","TV","SETTINGS"},
+    {"MY GAMES","GAME MARKETPLACE","GAME DEMOS","GAME HISTORY","INSTALLS","STORAGE"},
+    {"MUSIC LIBRARY","NOW PLAYING","RADIO","MUSIC APPS","PLAYLISTS","SETTINGS"},
+    {"MY APPS","APP MARKETPLACE","INTERNET EXPLORER","YOUTUBE","MEDIA CENTER","SETTINGS"},
+    {"SYSTEM","CONSOLE SETTINGS","PROFILE","PREFERENCES","NETWORK","STORAGE"}
+};
+static uint32_t color(uint32_t c) { return pack_color((uint8_t)(c>>16),(uint8_t)(c>>8),(uint8_t)c); }
+static void fill_gradient(int x,int y,int w,int h,uint32_t a,uint32_t b) {
+    if(w<=0||h<=0)return;
+    for(int yy=0;yy<h;yy++) {
+        uint32_t t=(uint32_t)yy*255u/(uint32_t)(h?h:1);
+        uint8_t ar=(uint8_t)(a>>16),ag=(uint8_t)(a>>8),ab=(uint8_t)a;
+        uint8_t br=(uint8_t)(b>>16),bg=(uint8_t)(b>>8),bb=(uint8_t)b;
+        uint8_t r=(uint8_t)((ar*(255u-t)+br*t)/255u);
+        uint8_t g=(uint8_t)((ag*(255u-t)+bg*t)/255u);
+        uint8_t bl=(uint8_t)((ab*(255u-t)+bb*t)/255u);
+        rect(x,y+yy,w,1,pack_color(r,g,bl));
+    }
+}
+static void draw_tile(int x,int y,int w,int h,uint32_t base,const char *label,int active,int big) {
+    uint8_t r=(uint8_t)(base>>16),g=(uint8_t)(base>>8),b=(uint8_t)base;
+    fill_gradient(x,y,w,h,pack_color(r,g,b),pack_color((uint8_t)(r*3/4),(uint8_t)(g*3/4),(uint8_t)(b*3/4)));
+    if(big) {
+        /* Geometric tile mark, deliberately vector-drawn for a crisp framebuffer. */
+        int cx=x+w/2,cy=y+h/2-8,sz=(w<h?w:h)/7;
+        outline(cx-sz,cy-sz,sz*2,sz*2,pack_color(255,255,255),3);
+        rect(cx-2,cy-sz-9,4,sz*2+18,pack_color(255,255,255));
+        rect(cx-sz-9,cy-2,sz*2+18,4,pack_color(255,255,255));
+    } else {
+        int mark= w<120?14:20;
+        rect(x+16,y+16,mark,mark,pack_color(255,255,255));
+        rect(x+20,y+20,mark-8,mark-8,pack_color(r,g,b));
+    }
+    int scale=big?2:1;
+    draw_text(x+16,y+h-32,label,scale,pack_color(255,255,255));
+    if(active) {
+        outline(x-3,y-3,w+6,h+6,pack_color(255,255,255),3);
+        rect(x-3,y-3,w+6,3,pack_color(255,255,255));
+    }
+}
+static void metro_chrome(const char *section) {
+    int W=(int)fb.width,H=(int)fb.height;
+    rect(0,0,W,H,pack_color(27,29,31));
+    draw_text(38,22,"XBOX LIVE",2,pack_color(245,245,245));
+    draw_text(40,58,section,3,pack_color(255,255,255));
+    /* Profile/status cluster, aligned like the console's top-right account area. */
+    int px=W-238;
+    rect(px,24,38,38,pack_color(74,100,78));
+    rect(px+8,31,22,22,pack_color(175,194,170));
+    draw_text(px+48,25,"PLAYER 1",1,pack_color(245,245,245));
+    draw_text(px+48,43,"OFFLINE",1,pack_color(150,160,160));
+    rect(38,104,W-76,1,pack_color(82,86,88));
+    int navx=40;
+    for(uint32_t i=0;i<8;i++) {
+        int width=(i==7)?88:((i==0)?76:((i==1)?78:82));
+        uint32_t c=(i==category)?pack_color(255,255,255):pack_color(153,160,162);
+        draw_text(navx,119,hub_names[i],1,c);
+        if(i==category) rect(navx,137,width-10,3,pack_color(16,185,75));
+        navx+=width+14;
+    }
+    draw_text(W-190,H-27,"A SELECT   B BACK",1,pack_color(135,145,147));
 }
 static void dashboard(void) {
-    header("HOME");
-    draw_text(52,142,"XBOX LIVE     SOCIAL     GAMES     APPS     SETTINGS",1,pack_color(165,178,180));
-    draw_text((int)fb.width-260,32,"LOCAL PROFILE",1,pack_color(110,205,140));
-    int m=52,g=14; tile_w=((int)fb.width-2*m-3*g)/4; tile_h=166;
-    tile_x[0]=m;tile_y[0]=156;tile_x[1]=m+tile_w*2+g;tile_y[1]=156;tile_x[2]=m+tile_w*3+2*g;tile_y[2]=156;
-    tile_x[3]=m;tile_y[3]=336;tile_x[4]=m+tile_w+g;tile_y[4]=336;tile_x[5]=m+(tile_w+g)*2;tile_y[5]=336;tile_x[6]=m+(tile_w+g)*3;tile_y[6]=336;
-    tile(tile_x[0],tile_y[0],tile_w*2+g,tile_h,pack_color(16,124,45),"HOME",selected==0);
-    tile(tile_x[1],tile_y[1],tile_w,tile_h,pack_color(42,139,174),"SOCIAL",selected==1);
-    tile(tile_x[2],tile_y[2],tile_w,tile_h,pack_color(102,74,145),"GAMES",selected==2);
-    tile(tile_x[3],tile_y[3],tile_w,tile_h,pack_color(89,112,52),"VIDEO",selected==3);
-    tile(tile_x[4],tile_y[4],tile_w,tile_h,pack_color(153,91,45),"MUSIC",selected==4);
-    tile(tile_x[5],tile_y[5],tile_w,tile_h,pack_color(55,112,126),"APPS",selected==5);
-    tile(tile_x[6],tile_y[6],tile_w,tile_h,pack_color(75,91,105),"SETTINGS",selected==6);
-    draw_text(52,(int)fb.height-82,"WELCOME TO YOUR XBOX 360 EXPERIENCE",2,pack_color(235,240,240));
-    draw_text(52,(int)fb.height-48,"ARROWS NAVIGATE   ENTER OPEN   ESC BACK",1,pack_color(150,165,168));
-    rect((int)fb.width-210,(int)fb.height-58,158,2,pack_color(50,190,95));
+    int W=(int)fb.width,H=(int)fb.height;
+    metro_chrome(hub_names[category]);
+    int left=40,top=164,gap=10;
+    int usable=W-left*2;
+    int cell=(usable-gap*3)/4;
+    if(category==1) {
+        /* HOME: one dominant featured tile, secondary live/content tiles. */
+        int bigw=cell*2+gap, bigh=(H>650)?260:220;
+        draw_tile(left,top,bigw,bigh,0x107C41,"WELCOME TO XBOX LIVE",selected==0,1);
+        draw_tile(left+bigw+gap,top,cell,bigh/2-5,0x287DA0,"SPOTLIGHT",selected==1,0);
+        draw_tile(left+bigw+gap,top+bigh/2+5,cell,bigh/2-5,0x77518F,"RECENT",selected==2,0);
+        int y2=top+bigh+gap;
+        int h2=H-y2-70;
+        int tw=(usable-gap*2)/3;
+        draw_tile(left,y2,tw,h2,0x507C45,"FRIENDS",selected==3,0);
+        draw_tile(left+tw+gap,y2,tw,h2,0xA36C32,"GAMES",selected==4,0);
+        draw_tile(left+(tw+gap)*2,y2,tw,h2,0x397D89,"APPS",selected==5,0);
+    } else {
+        const char **labels=hub_tiles[category];
+        int tileh=(H>650)?178:145;
+        int tilew=(usable-gap*2)/3;
+        for(int i=0;i<6;i++) {
+            int row=i/3,col=i%3;
+            uint32_t base=hub_colors[category];
+            uint8_t r=(uint8_t)(base>>16),g=(uint8_t)(base>>8),b=(uint8_t)base;
+            uint32_t shade=((i&1)?pack_color((uint8_t)(r*4/5),(uint8_t)(g*4/5),(uint8_t)(b*4/5)):base);
+            draw_tile(left+col*(tilew+gap),top+row*(tileh+gap),tilew,tileh,shade,labels[i],selected==(uint32_t)i,0);
+        }
+    }
+    draw_text(40,H-50,"LEFT / RIGHT  CHANGE HUB     UP / DOWN  MOVE     ENTER  OPEN",1,pack_color(155,164,166));
 }
+static const char *detail_lines[8][4]={
+    {"SEARCH THE WEB","Use the local search panel.","Network access is not configured.","Press ESC to return."},
+    {"WELCOME BACK, PLAYER 1","Your console profile is stored locally.","Connect services to enable online features.","Press ESC to return."},
+    {"PLAYER PROFILE","Gamertag: PLAYER 1   Reputation: --","Friends and messages are local placeholders.","Xbox Live sign-in is not connected."},
+    {"VIDEO LIBRARY","Browse media stored on this PC.","A media decoder and storage driver are required.","Press ESC to return."},
+    {"MY GAMES","Browse installed PC-compatible games.","Xbox 360 XEX execution is not implemented.","Press ESC to return."},
+    {"MUSIC LIBRARY","Browse local audio files.","Audio hardware and codecs are not initialized.","Press ESC to return."},
+    {"MY APPLICATIONS","Launch applications built for XBIOXXX.","Application runtime is under development.","Press ESC to return."},
+    {"SYSTEM SETTINGS","Display, input, profile and storage settings.","Changes are not yet persisted to disk.","Press ESC to return."}
+};
 static void panel(const char*t,const char*a,const char*b,const char*c) {
-    header(t); draw_text(64,190,a,2,pack_color(245,245,245));
-    draw_text(64,244,b,1,pack_color(185,193,195)); draw_text(64,274,c,1,pack_color(185,193,195));
-    rect(64,340,(int)fb.width-128,2,pack_color(76,82,84));
-    draw_text(64,370,"PRESS ESC TO RETURN TO DASHBOARD",1,pack_color(16,180,70));
+    int W=(int)fb.width,H=(int)fb.height;
+    metro_chrome(t);
+    draw_text(54,178,a,2,pack_color(255,255,255));
+    draw_text(54,236,b,1,pack_color(194,200,201));
+    draw_text(54,266,c,1,pack_color(194,200,201));
+    rect(54,310,W-108,1,pack_color(78,83,85));
+    draw_text(54,340,"ACTIONS",1,pack_color(16,190,75));
+    draw_text(54,372,"OPEN",1,pack_color(245,245,245));
+    draw_text(54,H-50,"B / ESC  BACK TO DASHBOARD",1,pack_color(150,160,162));
 }
 static void render_vga(void) {
-    vga_clear(0x07); vga_write(1,3,"XBOX 360 OS FOR PC - DASHBOARD",0x0A);
-    const char*names[7]={"HOME","SOCIAL","GAMES","VIDEO","MUSIC","APPLICATIONS","SETTINGS"};
-    for(int i=0;i<7;i++) {
-        char line[32]; int p=0; if((uint32_t)i==selected) {line[p++]='>';line[p++]=' ';}
-        const char*s=names[i]; while(*s)line[p++]=*s++;line[p]=0;
-        vga_write(4+i*2,8,line,(uint32_t)i==selected?0x0A:0x07);
+    vga_clear(0x07); vga_write(1,3,"XBOX 360 METRO - XBIOXXX",0x0A);
+    for(int i=0;i<8;i++) {
+        char line[24]; int p=0; if((uint32_t)i==category){line[p++]='>';line[p++]=' ';}
+        const char *n=hub_names[i];while(*n)line[p++]=*n++;line[p]=0;
+        vga_write(4+i,5,line,(uint32_t)i==category?0x0A:0x07);
     }
-    vga_write(22,3,"ARROWS: NAVIGATE | ENTER: SELECT | ESC: BACK",0x08);
+    vga_write(15,5,"UP/DOWN: TILES  LEFT/RIGHT: HUB  ENTER: OPEN  ESC: BACK",0x08);
 }
 static void render(void) {
     if(text_mode) { render_vga(); return; }
     if(page==0) { dashboard(); return; }
-    if(page==1)panel("SOCIAL","PLAYER PROFILE","GAMERTAG: PLAYER 1     STATUS: OFFLINE","Friends, messages and online presence require network services.");
-    else if(page==2)panel("GAMES","MY GAMES","YOUR GAME LIBRARY","Game launching will require a native PC game runtime and installed titles.");
-    else if(page==3)panel("VIDEO","VIDEO","VIDEO LIBRARY","Media playback needs storage and graphics/audio decoder drivers.");
-    else if(page==4)panel("MUSIC","MUSIC","MUSIC LIBRARY","Audio output and media decoding are planned system services.");
-    else if(page==5)panel("APPS","APPLICATIONS","APPLICATION HUB","The app catalog and application runtime are not available in this build.");
-    else panel("SETTINGS","SYSTEM SETTINGS","CONSOLE: XBIOXXX PC     BUILD: DEVELOPMENT","DISPLAY: FRAMEBUFFER     INPUT: PS/2 KEYBOARD");
+    const char *t=hub_names[category];
+    const char *a=detail_lines[category][0];
+    const char *b=detail_lines[category][1];
+    const char *c=detail_lines[category][2];
+    if(category==1) { a="WELCOME BACK, PLAYER 1"; b="Your profile is ready. Sign-in status: offline."; c="Recent activity and console shortcuts."; }
+    if(category==2) { a="PLAYER 1"; b="Friends: 0 online    Messages: 0 unread"; c="Local profile view. Xbox Live is not connected."; }
+    if(category==4) { a="MY GAMES"; b="No PC games have been added to this library."; c="Xbox 360 game execution requires a separate compatible runtime."; }
+    if(category==7) { a="SYSTEM SETTINGS"; b="Display: automatic    Input: PS/2 keyboard"; c="System build: XBIOXXX development."; }
+    panel(t,a,b,c);
 }
 static uint8_t read_scancode(void) { if(!(inb(0x64)&1u))return 0; return inb(0x60); }
 static void keyboard_init(void) {
@@ -199,14 +300,18 @@ static void keyboard_init(void) {
 }
 static void handle_key(uint8_t sc) {
     if(sc&0x80u)return;
-    if(page) { if(sc==0x01u){page=0;render();} return; }
-    uint32_t old=selected;
-    if(sc==0x48u){if(selected>=3)selected-=3;}
-    else if(sc==0x50u){if(selected<3)selected=(selected==2)?6:selected+3;}
-    else if(sc==0x4Bu){if(selected==0)selected=2;else if(selected>0)selected--;}
-    else if(sc==0x4Du){if(selected==2)selected=0;else if(selected<6)selected++;}
-    else if(sc==0x1Cu){page=selected+1;render();return;}
-    if(old!=selected)render();
+    if(page) {
+        if(sc==0x01u || sc==0x30u) { page=0; render(); }
+        else if(sc==0x1Cu) { /* Detail actions remain safe and local in this build. */ render(); }
+        return;
+    }
+    uint32_t oldcat=category, oldsel=selected;
+    if(sc==0x4Bu) { category=(category+7u)%8u; selected=0; }
+    else if(sc==0x4Du) { category=(category+1u)%8u; selected=0; }
+    else if(sc==0x48u) { selected=(selected==0)?5:selected-1; }
+    else if(sc==0x50u) { selected=(selected+1u)%6u; }
+    else if(sc==0x1Cu) { page=category+1u; subselected=0; render(); return; }
+    if(oldcat!=category || oldsel!=selected) { ui_tick++; render(); }
 }
 static int map_framebuffer_pae(uint64_t physical, uint64_t bytes, uint32_t *virtual_address) {
     const uint64_t page_size = 0x200000ull;
