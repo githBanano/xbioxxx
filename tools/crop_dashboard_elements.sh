@@ -72,5 +72,5 @@ Names follow the dashboard focus order. Crops remain reference-derived artwork,
 not original Microsoft source files.
 EOF
 count="$(find "$OUT" -type f -name '*.png' | wc -l)"
-test "$count" -eq 40
+test "$count" -eq 41
 echo "Created $count separate dashboard crops."
