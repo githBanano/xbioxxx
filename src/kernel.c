@@ -295,7 +295,10 @@ static void dashboard(void) {
     uint32_t image_index=image_for_hub[category];
     if(draw_bmp(&dashboard_images[image_index])) {
         uint32_t choice=selected%count;
-        outline(boxes[choice].x,boxes[choice].y,boxes[choice].w,boxes[choice].h,3,pack_color(255,255,255));
+        int sx=(int)fb.width/1280, sy=(int)fb.height/720;
+        if(sx<1) sx=1; if(sy<1) sy=1;
+        outline(boxes[choice].x*sx,boxes[choice].y*sy,
+                boxes[choice].w*sx,boxes[choice].h*sy,3,pack_color(255,255,255));
     } else {
         rect(0,0,W,H,pack_color(46,48,50));
         draw_text(42,42,"DASHBOARD IMAGE NOT AVAILABLE",2,pack_color(255,255,255));
@@ -348,13 +351,58 @@ static void render(void) {
     if(category==7) { a="SYSTEM SETTINGS"; b="Display: automatic    Input: PS/2 keyboard"; c="System build: XBIOXXX development."; }
     panel(t,a,b,c);
 }
-static uint8_t read_scancode(void) { if(!(inb(0x64)&1u))return 0; return inb(0x60); }
+static int ps2_wait_input(void) {
+    for(uint32_t i=0;i<1000000u;i++) if(!(inb(0x64)&2u)) return 1;
+    return 0;
+}
+static int ps2_wait_output(void) {
+    for(uint32_t i=0;i<1000000u;i++) if(inb(0x64)&1u) return 1;
+    return 0;
+}
+static void ps2_flush_output(void) {
+    for(uint32_t i=0;i<32u && (inb(0x64)&1u);i++) (void)inb(0x60);
+}
+static int ps2_controller_command(uint8_t command) {
+    if(!ps2_wait_input()) return 0;
+    outb(0x64,command);
+    return 1;
+}
+static int ps2_keyboard_command(uint8_t command) {
+    for(uint32_t attempt=0;attempt<3u;attempt++) {
+        if(!ps2_wait_input()) return 0;
+        outb(0x60,command);
+        if(!ps2_wait_output()) return 0;
+        uint8_t response=inb(0x60);
+        if(response==0xFAu) return 1;
+        if(response!=0xFEu) return 0;
+    }
+    return 0;
+}
+static uint8_t read_scancode(void) {
+    if(!(inb(0x64)&1u)) return 0;
+    uint8_t status=inb(0x64);
+    uint8_t code=inb(0x60);
+    if(status&0x20u) return 0; /* Ignore auxiliary/mouse bytes. */
+    return code;
+}
 static void keyboard_init(void) {
-    for(uint32_t i=0;i<100000u&&(inb(0x64)&2u);i++){}
-    outb(0x64,0xAE);
-    for(uint32_t i=0;i<100000u&&(inb(0x64)&2u);i++){}
-    outb(0x60,0xF4);
-    for(uint32_t i=0;i<100000u&&(inb(0x64)&1u);i++)(void)inb(0x60);
+    ps2_flush_output();
+    if(!ps2_controller_command(0xADu)) { log("PS2: controller input timeout\\r\\n"); return; }
+    ps2_flush_output();
+    if(!ps2_controller_command(0x20u) || !ps2_wait_output()) {
+        log("PS2: controller configuration unavailable\\r\\n");
+        return;
+    }
+    uint8_t config=inb(0x60);
+    config=(uint8_t)((config|0x41u)&~0x30u); /* Enable first port + Set-1 translation; disable second port. */
+    if(!ps2_controller_command(0x60u) || !ps2_wait_input()) return;
+    outb(0x60,config);
+    if(!ps2_controller_command(0xAEu)) return;
+    (void)ps2_keyboard_command(0xF5u); /* Disable scanning while configuring. */
+    (void)ps2_keyboard_command(0xF0u);
+    (void)ps2_keyboard_command(0x01u); /* Set-1 scancodes. */
+    if(ps2_keyboard_command(0xF4u)) log("PS2_KEYBOARD_READY\\r\\n");
+    else log("PS2 keyboard not detected; USB legacy emulation may be required\\r\\n");
 }
 static uint32_t hub_item_count(void) {
     static const uint8_t counts[8]={1,8,3,6,5,8,7,8};
